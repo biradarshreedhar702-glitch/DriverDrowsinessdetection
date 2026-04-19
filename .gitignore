@@ -5,3 +5,4 @@ __pycache__/
 *.pyd
 .env
 mysql-dev-data/
+app.db

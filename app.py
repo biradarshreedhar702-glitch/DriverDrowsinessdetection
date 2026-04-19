@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import os
+import sqlite3
 import webbrowser
 from functools import wraps
 from threading import Lock, Timer
@@ -32,10 +33,86 @@ app = Flask(__name__, template_folder='frontend/templates', static_folder='front
 app.secret_key = os.getenv("SECRET_KEY", "change-this-secret-key")
 web_frame_processor = DrowsinessFrameProcessor(play_sound=True)
 web_frame_processor_lock = Lock()
+db_schema_lock = Lock()
+DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").strip().lower()
+SQLITE_PATH = os.getenv("SQLITE_PATH", os.path.join(os.path.dirname(__file__), "app.db"))
 
 
-def get_db_connection() -> mysql.connector.MySQLConnection:
-    """Create and return a MySQL connection using environment variables."""
+class SQLiteCursorWrapper:
+    """Adapter so existing MySQL-style queries work with sqlite."""
+
+    def __init__(self, cursor: sqlite3.Cursor, dictionary: bool) -> None:
+        self._cursor = cursor
+        self._dictionary = dictionary
+
+    @staticmethod
+    def _normalize_query(query: str) -> str:
+        return query.replace("%s", "?")
+
+    def execute(self, query: str, params: tuple[Any, ...] = ()) -> None:
+        self._cursor.execute(self._normalize_query(query), params)
+
+    def fetchone(self) -> dict[str, Any] | tuple[Any, ...] | None:
+        row = self._cursor.fetchone()
+        if row is None:
+            return None
+        if self._dictionary:
+            return dict(row)
+        return tuple(row)
+
+    def close(self) -> None:
+        self._cursor.close()
+
+
+class SQLiteConnectionWrapper:
+    """Adapter that provides the methods used in route handlers."""
+
+    def __init__(self, db_path: str) -> None:
+        self._conn = sqlite3.connect(db_path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+
+    def cursor(self, dictionary: bool = False) -> SQLiteCursorWrapper:
+        return SQLiteCursorWrapper(self._conn.cursor(), dictionary=dictionary)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def is_connected(self) -> bool:
+        return True
+
+
+def ensure_sqlite_schema(connection: SQLiteConnectionWrapper) -> None:
+    """Create users table for sqlite deployments when missing."""
+
+    with db_schema_lock:
+        cursor = connection.cursor()
+        try:
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    email TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            connection.commit()
+        finally:
+            cursor.close()
+
+
+def get_db_connection() -> Any:
+    """Create and return a database connection."""
+
+    if DB_ENGINE == "sqlite":
+        connection = SQLiteConnectionWrapper(SQLITE_PATH)
+        ensure_sqlite_schema(connection)
+        return connection
 
     return mysql.connector.connect(
         host=os.getenv("MYSQL_HOST", "localhost"),
@@ -144,7 +221,7 @@ def signup() -> Any:
 
             flash("Account created successfully. Please log in.", "success")
             return redirect(url_for("login"))
-        except Error as exc:
+        except (Error, sqlite3.Error) as exc:
             flash(f"Database error: {exc}", "error")
         finally:
             if "cursor" in locals():
@@ -186,7 +263,7 @@ def login() -> Any:
                 return redirect(url_for("dashboard"))
 
             flash("Invalid email or password.", "error")
-        except Error as exc:
+        except (Error, sqlite3.Error) as exc:
             flash(f"Database error: {exc}", "error")
         finally:
             if "cursor" in locals():
@@ -239,7 +316,7 @@ def forgot_password() -> Any:
 
             flash("Password updated successfully. Please log in.", "success")
             return redirect(url_for("login"))
-        except Error as exc:
+        except (Error, sqlite3.Error) as exc:
             flash(f"Database error: {exc}", "error")
         finally:
             if "cursor" in locals():
