@@ -1,0 +1,198 @@
+<!-- BASE TEMPLATE -->
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Drowsiness Detection{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    <main class="page-shell">
+        <section class="auth-panel">
+            <div class="brand-mark" aria-hidden="true">DD</div>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="alerts">
+                        {% for category, message in messages %}
+                            <p class="alert alert-{{ category }}">{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </section>
+    </main>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+
+<!-- LOGIN TEMPLATE -->
+{% extends "base.html" %}
+
+{% block title %}Log In{% endblock %}
+
+{% block content %}
+<header class="auth-header">
+    <h1>Welcome back</h1>
+    <p>Log in to continue to your account.</p>
+</header>
+
+<form method="post" class="auth-form">
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" value="{{ email or '' }}" autocomplete="email" required>
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+    <div class="form-row-link">
+        <a href="{{ url_for('forgot_password') }}">Forgot password?</a>
+    </div>
+
+    <button type="submit">Log in</button>
+</form>
+
+<p class="switch-link">
+    New here?
+    <a href="{{ url_for('signup') }}">Create an account</a>
+</p>
+{% endblock %}
+
+<!-- SIGNUP TEMPLATE -->
+{% extends "base.html" %}
+
+{% block title %}Sign Up{% endblock %}
+
+{% block content %}
+<header class="auth-header">
+    <h1>Create account</h1>
+    <p>Sign up with your details to get started.</p>
+</header>
+
+<form method="post" class="auth-form">
+    <label for="name">Full name</label>
+    <input id="name" name="name" type="text" value="{{ name or '' }}" autocomplete="name" required>
+
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" value="{{ email or '' }}" autocomplete="email" required>
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+
+    <label for="confirm_password">Confirm password</label>
+    <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required>
+
+    <button type="submit">Create account</button>
+</form>
+
+<p class="switch-link">
+    Already registered?
+    <a href="{{ url_for('login') }}">Log in</a>
+</p>
+{% endblock %}
+
+<!-- DASHBOARD TEMPLATE -->
+{% extends "base.html" %}
+
+{% block title %}Drowsiness Detection{% endblock %}
+
+{% block content %}
+<header class="auth-header dashboard-header">
+    <div>
+        <p class="eyebrow">Live safety monitor</p>
+        <h1>Drowsiness detection</h1>
+        <p>Signed in as {{ session.user_name }}. Keep your face visible and centered in the camera.</p>
+    </div>
+</header>
+
+<section
+    class="camera-console"
+    data-detect-url="{{ url_for('detect_frame') }}"
+>
+    <div class="control-panel">
+        <div>
+            <p class="eyebrow">Laptop camera</p>
+            <h2>Detection controls</h2>
+            <p id="cameraStatusText">Camera is stopped. Click Enable camera to start detection.</p>
+            <p class="permission-note" id="cameraPermissionText">Browser camera permission will be requested when detection starts.</p>
+        </div>
+        <div class="control-actions">
+            <button type="button" class="primary-button" id="startCameraButton">Enable camera</button>
+            <button type="button" class="danger-button" id="stopCameraButton" disabled>Stop</button>
+        </div>
+    </div>
+
+    <div class="camera-panel" aria-label="Live drowsiness detection camera feed">
+        <div class="camera-toolbar" id="cameraToolbar">
+            <span class="live-dot idle" id="cameraDot" aria-hidden="true"></span>
+            <strong id="cameraStateLabel">Camera off</strong>
+        </div>
+        <div class="camera-placeholder" id="cameraPlaceholder">
+            <strong>Camera is stopped</strong>
+            <span>Click Enable camera to start drowsiness detection with the laptop camera.</span>
+        </div>
+        <div class="video-container">
+            <video id="videoFeed" autoplay playsinline muted></video>
+            <canvas id="canvas" style="display: none;"></canvas>
+            <img
+                alt="Processed live drowsiness detection camera feed"
+                class="detection-feed"
+                id="detectionFeed"
+            >
+        </div>
+    </div>
+</section>
+
+<section class="status-grid" aria-label="Detection details">
+    <div class="dashboard-card card-green">
+        <strong>Detection status</strong>
+        <span>The video overlay shows EAR, closed-eye time, and warning messages in real time.</span>
+    </div>
+    <div class="dashboard-card card-blue">
+        <strong>Camera guidance</strong>
+        <span>Use good lighting, face the camera directly, and avoid covering your eyes.</span>
+    </div>
+    <div class="dashboard-card card-amber">
+        <strong>Alert behavior</strong>
+        <span>An audible warning plays when the app detects sustained eye closure.</span>
+    </div>
+</section>
+
+<form method="post" action="{{ url_for('logout') }}" class="dashboard-logout">
+    <button type="submit" class="secondary-button">Log out</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+{% endblock %}
+
+<!-- FORGOT PASSWORD TEMPLATE -->
+{% extends "base.html" %}
+
+{% block title %}Forgot Password{% endblock %}
+
+{% block content %}
+<header class="auth-header">
+    <h1>Reset password</h1>
+    <p>Enter your account email and choose a new password.</p>
+</header>
+
+<form method="post" class="auth-form">
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" value="{{ email or '' }}" autocomplete="email" required>
+
+    <label for="password">New password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+
+    <label for="confirm_password">Confirm new password</label>
+    <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required>
+
+    <button type="submit">Update password</button>
+</form>
+
+<p class="switch-link">
+    Remembered it?
+    <a href="{{ url_for('login') }}">Log in</a>
+</p>
+{% endblock %}

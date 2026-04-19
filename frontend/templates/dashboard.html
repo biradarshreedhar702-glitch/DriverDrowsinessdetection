@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Drowsiness Detection{% endblock %}
+
+{% block content %}
+<header class="auth-header dashboard-header">
+    <div>
+        <p class="eyebrow">Live safety monitor</p>
+        <h1>Drowsiness detection</h1>
+        <p>Signed in as {{ session.user_name }}. Keep your face visible and centered in the camera.</p>
+    </div>
+</header>
+
+<section
+    class="camera-console"
+    data-detect-url="{{ url_for('detect_frame') }}"
+>
+    <div class="control-panel">
+        <div>
+            <p class="eyebrow">Laptop camera</p>
+            <h2>Detection controls</h2>
+            <p id="cameraStatusText">Camera is stopped. Click Enable camera to start detection.</p>
+            <p class="permission-note" id="cameraPermissionText">Browser camera permission will be requested when detection starts.</p>
+        </div>
+        <div class="control-actions">
+            <button type="button" class="primary-button" id="startCameraButton">Enable camera</button>
+            <button type="button" class="danger-button" id="stopCameraButton" disabled>Stop</button>
+        </div>
+    </div>
+
+    <div class="camera-panel" aria-label="Live drowsiness detection camera feed">
+        <div class="camera-toolbar" id="cameraToolbar">
+            <span class="live-dot idle" id="cameraDot" aria-hidden="true"></span>
+            <strong id="cameraStateLabel">Camera off</strong>
+        </div>
+        <div class="camera-placeholder" id="cameraPlaceholder">
+            <strong>Camera is stopped</strong>
+            <span>Click Enable camera to start drowsiness detection with the laptop camera.</span>
+        </div>
+        <div class="video-container">
+            <video id="videoFeed" autoplay playsinline muted></video>
+            <canvas id="canvas" style="display: none;"></canvas>
+            <img
+                alt="Processed live drowsiness detection camera feed"
+                class="detection-feed"
+                id="detectionFeed"
+            >
+        </div>
+    </div>
+</section>
+
+<section class="status-grid" aria-label="Detection details">
+    <div class="dashboard-card card-green">
+        <strong>Detection status</strong>
+        <span>The video overlay shows EAR, closed-eye time, and warning messages in real time.</span>
+    </div>
+    <div class="dashboard-card card-blue">
+        <strong>Camera guidance</strong>
+        <span>Use good lighting, face the camera directly, and avoid covering your eyes.</span>
+    </div>
+    <div class="dashboard-card card-amber">
+        <strong>Alert behavior</strong>
+        <span>An audible warning plays when the app detects sustained eye closure.</span>
+    </div>
+</section>
+
+<form method="post" action="{{ url_for('logout') }}" class="dashboard-logout">
+    <button type="submit" class="secondary-button">Log out</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+{% endblock %}
